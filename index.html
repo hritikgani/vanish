@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vanish</title>
-<meta name="claude:search" content="Vanish is a strategy puzzle built on tic-tac-toe where each side keeps only three marks, so placing a fourth makes your oldest one vanish. You play against an AI called the Oracle across three levels (Rookie, Tactician, Oracle) with three lives, a 15-second move timer, scoring and a coach tip after each round. Dark oxblood board with coral crosses and cyan eye-shaped marks.">
+<meta name="claude:search" content="Vanish is a strategy puzzle built on tic-tac-toe where each side keeps only three marks, so placing a fourth makes your oldest one vanish. You play against an AI called the Oracle across three levels (Rookie, Tactician, Oracle) with three lives, a 15-second move timer, scoring and a coach tip after each round. Players log in with a name and log out to switch, and each player keeps their own best scores and habit history on the device. Dark oxblood board with coral crosses and cyan eye-shaped marks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +73,18 @@ main{max-width:560px;margin:0 auto;padding:4px 16px 40px}
 .btn.alt{background:transparent;color:var(--bg);box-shadow:inset 0 0 0 2px var(--bg)}
 .btn:focus-visible{outline:3px solid var(--me);outline-offset:2px}
 .foot{font-size:13px;color:#7a5a52;margin-top:14px}
+.me{display:flex;align-items:center;gap:6px;font-size:14px}.me[hidden]{display:none}
+.me span{font-weight:700;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.out{border:0;background:transparent;color:var(--dim);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 4px}.out:hover{color:var(--bone)}
+.out:focus-visible,.pl:focus-visible,.link:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+.lf label{display:block;font-weight:700;margin:14px 0 6px}
+.lf input{flex:1 1 160px;font-size:16px;font-family:inherit;padding:12px 18px;border-radius:999px;border:2px solid var(--bg);background:#fff;color:var(--bg);min-height:48px}
+.lf input:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+.err{color:#b8321b;font-size:14px;margin:6px 0 0;min-height:1.4em}
+.players{display:flex;flex-wrap:wrap;gap:8px}
+.pl{border:0;border-radius:14px;background:var(--bg);color:var(--bone);padding:10px 14px;min-height:48px;cursor:pointer;text-align:left;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.pl small{display:block;font-weight:400;color:var(--dim);font-size:13px}
+.link{border:0;background:none;padding:0 2px;min-height:32px;color:#b8321b;text-decoration:underline;cursor:pointer;font:inherit;font-weight:700}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <claude-header><div class="bar">
@@ -82,6 +94,7 @@ main{max-width:560px;margin:0 auto;padding:4px 16px 40px}
     <div>Score<b id="score">0</b></div>
     <div>Lives<div class="hearts" id="lives"></div></div>
   </div>
+  <div class="me" id="me" hidden><span id="pname"></span><button class="out" id="logout" type="button">Log out</button></div>
 </div></claude-header>
 <main>
   <section class="stage">
@@ -121,7 +134,12 @@ const PB={
  habit:'At Oracle level it remembers what you usually play in a position. Vary your replies so it cannot set up for them.',
  draw:'Rounds end in a draw after 30 moves. Create a threat earlier, before marks start vanishing out from under you.'};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let H=store.get('vanish.habits',{}),best=store.get('vanish.best',[0,0,0]);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let P=store.get('vanish.players',{}),me=store.get('vanish.current',null),H={},best=[0,0,0];
+if(typeof P!=='object'||!P)P={};if(me&&!P[me])me=null;
+function loadMe(){const p=P[me];H=p.habits||{};best=p.best||[0,0,0]}
+function saveMe(){if(!me)return;P[me]={best,habits:H,last:Date.now()};store.set('vanish.players',P)}
+function showMe(){$('me').hidden=!me;$('pname').textContent=me||''}
 let G=null,R=null,raf=0,deadline=0,busy=false,coachOff=false;
 const sampleP=(window.claude&&claude.use)?claude.use('sample').catch(()=>null):Promise.resolve(null);
 
@@ -181,7 +199,7 @@ function playerTurn(){R.turn=0;R.prevThreat=winning(R.q,1).length;R.canWin=winni
 function oracleTurn(){R.turn=1;busy=true;stopTimer();$('tsec').textContent='·';$('who').classList.add('thinking');
  say('The Oracle is thinking…',R.ply?null:'The Oracle starts this round.');setTimeout(oracleMove,420+Math.random()*350)}
 function playerMove(i){const before=R.q;
- const k=hkey(before);(H[k]=H[k]||{})[i]=(H[k][i]||0)+1;store.set('vanish.habits',H);
+ const k=hkey(before);(H[k]=H[k]||{})[i]=(H[k][i]||0)+1;saveMe();
  R.tsum+=Math.max(0,(deadline-performance.now())/1000);R.myMoves++;
  if(R.canWin.length&&!R.canWin.includes(i))R.tags.add('missedWin');
  if(i===4)R.center=true;
@@ -202,16 +220,27 @@ function endRound(res,how){R.over=true;busy=false;stopTimer();$('who').classList
  let gain=0;const lv=LV[G.lv];
  if(res==='win'){const speed=Math.round(R.tsum/R.myMoves*10),quick=Math.max(0,8-R.myMoves)*25;gain=(100+speed+quick)*lv.mult;G.score+=gain;G.wins++;R.tags.add(R.myMoves<=4?'fastWin':'win')}
  else if(res==='loss')G.lives--;else R.tags.add('draw');
- if(G.score>best[G.lv]){best[G.lv]=G.score;store.set('vanish.best',best)}
+ if(G.score>best[G.lv]){best[G.lv]=G.score;saveMe()}
  hud();say(res==='win'?'You got three in a row!':res==='draw'?'Draw: 30 moves played.':how==='timeout'?'Out of time.':'The Oracle got three in a row.','');
  setTimeout(()=>roundPanel(res,gain,how),how==='timeout'?300:1100)}
 
 /* ---- panels ---- */
-function startPanel(){$('panel').innerHTML=`<h1>Vanish</h1><p>Tic-tac-toe where only your three newest marks survive. Beat the Oracle.</p>
+function login(raw){const name=String(raw||'').trim().replace(/\s+/g,' ').slice(0,16);if(!name)return false;
+ const found=Object.keys(P).find(n=>n.toLowerCase()===name.toLowerCase());
+ if(found)me=found;else{const first=!Object.keys(P).length;me=name;P[me]={best:first?store.get('vanish.best',[0,0,0]):[0,0,0],habits:first?store.get('vanish.habits',{}):{}}}
+ loadMe();saveMe();store.set('vanish.current',me);showMe();say('Choose a level to begin.','The faded mark is the next one to vanish.');startPanel();return true}
+function logout(){if(R&&!R.over)stopTimer();busy=false;saveMe();me=null;store.set('vanish.current',null);showMe();
+ R={q:[[],[]],last:-1,over:true};G={lv:0,lives:3,score:0,round:1};hud();render();say('Log in to play.','');$('who').classList.remove('thinking');loginPanel()}
+function loginPanel(){const names=Object.keys(P).sort((a,b)=>(P[b].last||0)-(P[a].last||0));
+ $('panel').innerHTML=`<h1>Vanish</h1><p>Log in with a player name. Each player keeps their own best scores and the Oracle's memory of their habits, on this device.</p>
+ <form id="lf" class="lf" novalidate><label for="nm">Player name</label><div class="row"><input id="nm" maxlength="16" autocomplete="nickname" enterkeyhint="go"><button class="btn" type="submit">Log in</button></div><p class="err" id="err"></p></form>
+ ${names.length?`<p class="foot" style="margin:8px 0">Or continue as</p><div class="players">${names.map(n=>`<button class="pl" type="button" data-n="${esc(n)}">${esc(n)}<small>Best ${Math.max(0,...(P[n].best||[0]))}</small></button>`).join('')}</div>`:''}`;
+ $('ov').hidden=false;$('nm').focus()}
+function startPanel(){$('panel').innerHTML=`<h1>Vanish</h1><p>Tic-tac-toe where only your three newest marks survive. Beat the Oracle.</p><p class="foot" style="margin:0">Playing as <b>${esc(me)}</b> · <button class="link" type="button" data-a="logout">Log out</button></p>
  <div class="strip"><svg viewBox="0 0 100 100" class="f">${X.slice(X.indexOf('>')+1,-6)}</svg>${X}${X}<svg viewBox="0 0 24 24" style="width:20px;color:#cdb5a9"><path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>${X}<span>Place a fourth mark and your oldest vanishes.</span></div>
  <div class="lvls">${LV.map((l,i)=>`<button class="lvl" data-lv="${i}"><span class="pips">${[0,1,2].map(k=>`<i class="${k<=i?'on':''}"></i>`).join('')}</span><span><span class="n">${l.n}</span><small>${l.desc}</small></span><span class="x">Best<b>${best[i]}</b>×${l.mult} points</span></button>`).join('')}</div>
  <p class="foot">3 lives · 15 seconds per move · coach tip after every round.</p>`;$('ov').hidden=false;$('panel').querySelector('.lvl').focus()}
-function roundPanel(res,gain,how){const over=G.lives<=0;
+function roundPanel(res,gain,how){if(!me)return;const over=G.lives<=0;
  const head=res==='win'?'Round won':res==='draw'?'Draw':how==='timeout'?'Time ran out':'The Oracle wins';
  const line=res==='win'?`<p class="gain">+${gain} points</p>`:res==='loss'?`<p>You lose a life. ${G.lives} left.</p>`:'<p>No life lost.</p>';
  $('panel').innerHTML=`<h2>${over?'Game over':head}</h2>${over?`<p>${head}. Final score <b>${G.score}</b> at ${LV[G.lv].n} level${G.score>=best[G.lv]&&G.score>0?', a new best':''}.</p>`:line}
@@ -235,12 +264,14 @@ Write ONE coaching tip for the next round, based on these notes. At most 30 word
 
 /* ---- events ---- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.cell');if(!t||!R||R.over||R.turn!==0||busy)return;const i=+t.dataset.i;if(cells(R.q)[i]>=0)return;playerMove(i)});
-$('panel').addEventListener('click',e=>{const l=e.target.closest('.lvl');if(l)return newGame(+l.dataset.lv);const b=e.target.closest('.btn');if(!b)return;
- const a=b.dataset.a;if(a==='next')nextRound();else if(a==='again')newGame(G.lv);else startPanel()});
+$('panel').addEventListener('submit',e=>{e.preventDefault();if(!login($('nm').value)){$('err').textContent='Enter a name to log in.';$('nm').focus()}});
+$('logout').addEventListener('click',logout);
+$('panel').addEventListener('click',e=>{const pl=e.target.closest('.pl');if(pl)return login(pl.dataset.n);const l=e.target.closest('.lvl');if(l)return newGame(+l.dataset.lv);const b=e.target.closest('.btn,.link');if(!b)return;
+ const a=b.dataset.a;if(!a)return;if(a==='logout')logout();else if(a==='next')nextRound();else if(a==='again')newGame(G.lv);else startPanel()});
 document.addEventListener('keydown',e=>{if(!R||R.over||R.turn!==0||!$('ov').hidden)return;const n=+e.key;if(n>=1&&n<=9){const i=n-1;if(cells(R.q)[i]<0)playerMove(i)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&R&&!R.over&&R.turn===0)deadline=performance.now()+MOVE_T*1000});
 
-G={lv:0,lives:3,score:0,round:1};R={q:[[],[]],last:-1};hud();render();startPanel();
+G={lv:0,lives:3,score:0,round:1};R={q:[[],[]],last:-1};hud();render();showMe();if(me){loadMe();startPanel()}else loginPanel();
 }
 </script>
 </body></html>

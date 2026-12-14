@@ -6,6 +6,7 @@ A strategy puzzle built on tic-tac-toe, played against an AI called the Oracle. 
 - **Levels:** Rookie, Tactician and Oracle, each harder than the last.
 - **Lives and scoring:** three lives; faster wins and higher levels score more.
 - **Timer:** 15 seconds per move.
+- **Players:** log in with a player name and log out to switch. Each player keeps their own best scores and habit history in this browser (no server, no password).
 
 ## Where AI is built in
 
