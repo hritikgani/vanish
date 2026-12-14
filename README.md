@@ -1,0 +1,20 @@
+# Vanish
+
+A strategy puzzle built on tic-tac-toe, played against an AI called the Oracle. Each side keeps only three marks, so placing a fourth removes your oldest one.
+
+- **Objective:** get three in a row.
+- **Levels:** Rookie, Tactician and Oracle, each harder than the last.
+- **Lives and scoring:** three lives; faster wins and higher levels score more.
+- **Timer:** 15 seconds per move.
+
+## Where AI is built in
+
+| Part | What it does | How it works |
+|---|---|---|
+| Opponent | Plays against you and gets harder by level | Negamax with alpha-beta pruning, in the browser |
+| Habit reader (Oracle level) | Predicts your next move and sets up for it | Counts of your past moves per position, stored in your browser |
+| Coach | One tip after each round | Picks matching playbook notes, then Claude Haiku 5.5 writes the tip; shows the playbook note when Claude isn't available |
+
+## Run it
+
+Open `index.html` in a browser. It's a single file with no build step.
