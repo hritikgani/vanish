@@ -15,6 +15,6 @@ A strategy puzzle built on tic-tac-toe, played against an AI called the Oracle. 
 | Habit reader (Oracle level) | Predicts your next move and sets up for it | Counts of your past moves per position, stored in your browser |
 | Coach | One tip after each round | Picks matching playbook notes, then Claude Haiku 5.5 writes the tip; shows the playbook note when Claude isn't available |
 
-## Run it
+## Play it
 
-Open `index.html` in a browser. It's a single file with no build step.
+Play online at https://hritikgani.github.io/vanish/ or open `index.html` in a browser. It's a single file with no build step.
