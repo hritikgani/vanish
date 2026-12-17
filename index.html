@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2a0a12">
 <title>Vanish</title>
 <meta name="claude:search" content="Vanish is a strategy puzzle built on tic-tac-toe where each side keeps only three marks, so placing a fourth makes your oldest one vanish. You play against an AI called the Oracle across three levels (Rookie, Tactician, Oracle) with three lives, a 15-second move timer, scoring and a coach tip after each round. Players log in with a name and log out to switch, and each player keeps their own best scores and habit history on the device. Dark oxblood board with coral crosses and cyan eye-shaped marks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9,7 +10,7 @@
 :root{color-scheme:dark;--bg:#2a0a12;--bg2:#3b0f19;--cell:#24070e;--bone:#f4e9d8;--dim:#cdb5a9;--me:#ff6b4a;--or:#46dceb;--line:#5c1d29;--warn:#ffd23f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:radial-gradient(ellipse at 50% 35%,#4a1220 0,var(--bg) 60%) fixed,var(--bg);color:var(--bone);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-button{font:inherit;color:inherit}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 claude-header{display:block}
 .bar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:14px 16px 10px;max-width:560px;margin:0 auto}
 .logo{font:800 22px/1 Unbounded,sans-serif;margin-right:auto;display:flex;align-items:center;gap:8px}
@@ -26,7 +27,7 @@ main{max-width:560px;margin:0 auto;padding:4px 16px 40px}
 .who small{display:block;color:var(--dim);font-size:13px}
 .thinking .eye .pupil{animation:look 1s ease-in-out infinite alternate}
 @keyframes look{from{transform:translateX(-6px)}to{transform:translateX(6px)}}
-.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;aspect-ratio:1}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:10px;aspect-ratio:1;width:min(100%,calc(100svh - 290px));min-width:min(100%,240px);margin:0 auto;user-select:none;-webkit-user-select:none}
 .cell{appearance:none;border:0;background:var(--cell);border-radius:20px;padding:13%;cursor:pointer;display:grid;place-items:center;position:relative;transition:background .15s;min-height:44px}
 .cell.free:hover{background:#34101a}
 .cell:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
