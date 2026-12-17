@@ -18,4 +18,4 @@ A strategy puzzle built on tic-tac-toe, played against an AI called the Oracle. 
 
 ## Play it
 
-Play online at https://hritikgani.github.io/vanish/ or open `index.html` in a browser. It's a single file with no build step.
+Play online at https://vanish-tau.vercel.app (Vercel) or https://hritikgani.github.io/vanish/ (GitHub Pages), or open `index.html` in a browser. It's a single file with no build step.
