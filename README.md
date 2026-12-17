@@ -14,7 +14,7 @@ A strategy puzzle built on tic-tac-toe, played against an AI called the Oracle. 
 |---|---|---|
 | Opponent | Plays against you and gets harder by level | Negamax with alpha-beta pruning, in the browser |
 | Habit reader (Oracle level) | Predicts your next move and sets up for it | Counts of your past moves per position, stored in your browser |
-| Coach | One tip after each round | Picks matching playbook notes, then Claude Haiku 5.5 writes the tip; shows the playbook note when Claude isn't available |
+| Coach agent | Finds the key moment of each round and gives one tip | Claude Haiku 5.5 with five tools (round summary, move list, board, engine evaluation, playbook) that it calls in a loop; every step is shown on screen. Shows the playbook note when Claude isn't available (e.g. on Vercel) |
 
 ## Play it
 

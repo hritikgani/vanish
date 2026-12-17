@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2a0a12">
 <title>Vanish</title>
-<meta name="claude:search" content="Vanish is a strategy puzzle built on tic-tac-toe where each side keeps only three marks, so placing a fourth makes your oldest one vanish. You play against an AI called the Oracle across three levels (Rookie, Tactician, Oracle) with three lives, a 15-second move timer, scoring and a coach tip after each round. Players log in with a name and log out to switch, and each player keeps their own best scores and habit history on the device. Dark oxblood board with coral crosses and cyan eye-shaped marks.">
+<meta name="claude:search" content="Vanish is a strategy puzzle built on tic-tac-toe where each side keeps only three marks, so placing a fourth makes your oldest one vanish. You play against an AI called the Oracle across three levels (Rookie, Tactician, Oracle) with three lives, a 15-second move timer, scoring and a coach agent that replays each round with tools and gives a tip. Players log in with a name and log out to switch, and each player keeps their own best scores and habit history on the device. Dark oxblood board with coral crosses and cyan eye-shaped marks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -69,6 +69,12 @@ main{max-width:560px;margin:0 auto;padding:4px 16px 40px}
 .tip{background:#fff;border-radius:18px;padding:14px 16px;margin:16px 0}
 .tip small{display:block;color:#7a5a52;font-size:13px;margin-bottom:4px}
 .tip p{margin:0;font-size:16px;line-height:1.45}
+.trace{margin-top:12px;font-size:13px;color:#5a4038}.trace summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.trace ol{margin:6px 0 0;padding-left:20px}.trace li{margin:3px 0}.trace li b{color:#2a0a12}
+.key{display:flex;gap:12px;align-items:center;margin-top:12px;font-size:14px}
+.mini{display:grid;grid-template-columns:repeat(3,28px);gap:3px;flex:none}
+.mini i{width:28px;height:28px;border-radius:7px;background:#2a0a12;display:grid;place-items:center;font:700 14px Unbounded,sans-serif;font-style:normal;color:#f4e9d8}
+.mini i.x{color:#ff6b4a}.mini i.o{color:#46dceb}.mini i.played{box-shadow:0 0 0 3px #ff6b4a}.mini i.better{box-shadow:0 0 0 3px #46dceb}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .btn{border:0;border-radius:999px;padding:12px 22px;min-height:48px;background:var(--bg);color:var(--bone);font-weight:700;cursor:pointer;flex:1 1 auto}
 .btn.alt{background:transparent;color:var(--bg);box-shadow:inset 0 0 0 2px var(--bg)}
@@ -191,7 +197,7 @@ function stopTimer(){cancelAnimationFrame(raf);$('tbar').classList.add('off')}
 
 /* ---- flow ---- */
 function newGame(lv){G={lv,lives:3,score:0,round:0,wins:0};$('ov').hidden=true;nextRound()}
-function nextRound(){G.round++;R={q:[[],[]],turn:G.round%2?0:1,ply:0,myMoves:0,tsum:0,tags:new Set(),gone0:null,last:-1,over:false,prevThreat:0,center:false};
+function nextRound(){stopCoach();G.round++;R={q:[[],[]],turn:G.round%2?0:1,ply:0,myMoves:0,tsum:0,tags:new Set(),gone0:null,last:-1,over:false,prevThreat:0,center:false,first:G.round%2?0:1,hist:[]};
  $('ov').hidden=true;hud();render();
  if(R.turn===0)playerTurn();else oracleTurn()}
 function playerTurn(){R.turn=0;R.prevThreat=winning(R.q,1).length;R.canWin=winning(R.q,0);
@@ -204,12 +210,12 @@ function playerMove(i){const before=R.q;
  R.tsum+=Math.max(0,(deadline-performance.now())/1000);R.myMoves++;
  if(R.canWin.length&&!R.canWin.includes(i))R.tags.add('missedWin');
  if(i===4)R.center=true;
- const r=play(before,0,i);R.q=r.q;R.gone0=r.gone;R.last=i;R.ply++;stopTimer();
+ const r=play(before,0,i);R.q=r.q;R.gone0=r.gone;R.last=i;R.ply++;stopTimer();R.hist.push({side:0,cell:i,gone:r.gone,q:r.q,rem:Math.max(0,Math.round((deadline-performance.now())/1000))});
  const line=winLine(R.q[0]);if(line){render(r.gone==null?null:{c:r.gone,s:0},line);return endRound('win')}
  render(r.gone==null?null:{c:r.gone,s:0});
  if(R.ply>=MAX_PLY)return endRound('draw');oracleTurn()}
 function oracleMove(){if(!R||R.over)return;const pick=aiPick();if(pick.habit)R.tags.add('habit');
- const r=play(R.q,1,pick.c);R.q=r.q;R.last=pick.c;R.ply++;busy=false;
+ const r=play(R.q,1,pick.c);R.q=r.q;R.last=pick.c;R.ply++;busy=false;R.hist.push({side:1,cell:pick.c,gone:r.gone,q:r.q});
  const line=winLine(R.q[1]);const g=r.gone==null?null:{c:r.gone,s:1};
  if(line){render(g,line);
   if(R.gone0!=null&&line.includes(R.gone0))R.tags.add('vanishedBlock');
@@ -230,7 +236,7 @@ function login(raw){const name=String(raw||'').trim().replace(/\s+/g,' ').slice(
  const found=Object.keys(P).find(n=>n.toLowerCase()===name.toLowerCase());
  if(found)me=found;else{const first=!Object.keys(P).length;me=name;P[me]={best:first?store.get('vanish.best',[0,0,0]):[0,0,0],habits:first?store.get('vanish.habits',{}):{}}}
  loadMe();saveMe();store.set('vanish.current',me);showMe();say('Choose a level to begin.','The faded mark is the next one to vanish.');startPanel();return true}
-function logout(){if(R&&!R.over)stopTimer();busy=false;saveMe();me=null;store.set('vanish.current',null);showMe();
+function logout(){stopCoach();if(R&&!R.over)stopTimer();busy=false;saveMe();me=null;store.set('vanish.current',null);showMe();
  R={q:[[],[]],last:-1,over:true};G={lv:0,lives:3,score:0,round:1};hud();render();say('Log in to play.','');$('who').classList.remove('thinking');loginPanel()}
 function loginPanel(){const names=Object.keys(P).sort((a,b)=>(P[b].last||0)-(P[a].last||0));
  $('panel').innerHTML=`<h1>Vanish</h1><p>Log in with a player name. Each player keeps their own best scores and the Oracle's memory of their habits, on this device.</p>
@@ -245,23 +251,61 @@ function roundPanel(res,gain,how){if(!me)return;const over=G.lives<=0;
  const head=res==='win'?'Round won':res==='draw'?'Draw':how==='timeout'?'Time ran out':'The Oracle wins';
  const line=res==='win'?`<p class="gain">+${gain} points</p>`:res==='loss'?`<p>You lose a life. ${G.lives} left.</p>`:'<p>No life lost.</p>';
  $('panel').innerHTML=`<h2>${over?'Game over':head}</h2>${over?`<p>${head}. Final score <b>${G.score}</b> at ${LV[G.lv].n} level${G.score>=best[G.lv]&&G.score>0?', a new best':''}.</p>`:line}
- <div class="tip"><small id="tipsrc">From the playbook</small><p id="tip"></p></div>
+ <div class="tip"><small id="tipsrc">From the playbook</small><p id="tip"></p><div id="key"></div><details class="trace" id="trace" open hidden><summary>Coach agent steps</summary><ol id="steps"></ol></details></div>
  <div class="row">${over?'<button class="btn" data-a="again">Play again</button>':'<button class="btn" data-a="next">Next round</button>'}<button class="btn alt" data-a="levels">Levels</button></div>`;
  $('ov').hidden=false;$('panel').querySelector('.btn').focus();coach(res,how)}
+/* ---- coach agent: Claude with tools over the round ---- */
+const CN=['top-left','top','top-right','left','centre','right','bottom-left','bottom','bottom-right'];
+const cname=i=>i==null?null:CN[i]+' ('+(i+1)+')';
+const who=sd=>sd?'oracle':'you';
+let coachCtl=null;
+function stopCoach(){if(coachCtl){coachCtl.abort();coachCtl=null}}
+function posAfter(n){n=Math.max(0,Math.min(R.hist.length,Math.round(+n)||0));return{n,q:n?R.hist[n-1].q:[[],[]],toMove:n?1-R.hist[n-1].side:R.first}}
+function boardRows(q){const b=cells(q);return[0,3,6].map(r=>[0,1,2].map(c=>b[r+c]<0?'.':b[r+c]?'O':'X').join(' '))}
+function label(v){return v>=900?'wins at once':v>500?'forced win':v<-500?'forced loss':'about even ('+(v>0?'+':'')+v+')'}
+function analyse(q,s){return moves(q).map(c=>{const r=play(q,s,c).q;const v=won(r[s])?1000:-nm(r,1-s,5,-1e9,1e9,1);return{c,v}}).sort((a,b)=>b.v-a.v)}
+function makeTools(res,how,tags,step){let calls=0;
+ const guard=()=>{if(++calls>14)throw new Error('Tool budget used up. Give your final answer now.')};
+ return[
+ {name:'round_summary',description:'Result of the round, level, how it ended, move counts and the events the game detected.',inputSchema:{type:'object',properties:{}},
+  execute(){guard();step('Read the round summary');return{result:res==='win'?'player won':res==='draw'?'draw':'player lost',ended_by:how==='timeout'?'player ran out of time':res==='draw'?'30-move limit':'three in a row',level:LV[G.lv].n,player_moves:R.myMoves,total_moves:R.hist.length,player_started:R.first===0,events:tags}}},
+ {name:'list_moves',description:'Every move in order: move number, who played (you = the player, X; oracle = the AI, O), the cell, which old mark vanished, and seconds the player had left.',inputSchema:{type:'object',properties:{}},
+  execute(){guard();step('Listed all '+R.hist.length+' moves');return R.hist.map((h,k)=>({move:k+1,by:who(h.side),cell:cname(h.cell),vanished:cname(h.gone),seconds_left:h.side?undefined:h.rem}))}},
+ {name:'get_board',description:'The board after a given move (0 = empty start). X = player, O = Oracle, . = empty. Also says whose mark vanishes next and who is to move.',inputSchema:{type:'object',properties:{after_move:{type:'integer'}},required:['after_move']},
+  execute(i){guard();const p=posAfter(i&&i.after_move);step('Looked at the board after move '+p.n);
+   return{after_move:p.n,board:boardRows(p.q),next_to_vanish:{you:p.q[0].length===3?cname(p.q[0][0]):null,oracle:p.q[1].length===3?cname(p.q[1][0]):null},to_move:who(p.toMove)}}},
+ {name:'evaluate_position',description:"Ask the game's search engine (negamax, 6 moves deep) to rate every legal move for the side to move after a given move. Use it to check what the best move was.",inputSchema:{type:'object',properties:{after_move:{type:'integer'}},required:['after_move']},
+  execute(i){guard();const p=posAfter(i&&i.after_move);const a=analyse(p.q,p.toMove);step('Asked the engine to rate the position after move '+p.n+': best is '+cname(a[0]&&a[0].c));
+   return{after_move:p.n,to_move:who(p.toMove),moves:a.map(x=>({cell:cname(x.c),outcome:label(x.v)}))}}},
+ {name:'get_playbook',description:'The coaching playbook: short notes on common mistakes and good habits in Vanish.',inputSchema:{type:'object',properties:{}},
+  execute(){guard();step('Checked the playbook');return PB}}]}
+function showKey(m,bc){const p=posAfter(m-1),h=R.hist[m-1];if(!h)return;const b=cells(p.q);
+ const mini=b.map((v,i)=>`<i class="${v===0?'x':v===1?'o':''}${i===h.cell?' played':''}${bc!=null&&i===bc?' better':''}">${v===0?'X':v===1?'O':''}</i>`).join('');
+ const cap=h.side?`Move ${m}: the Oracle played ${cname(h.cell)}.`:`Move ${m}: you played ${cname(h.cell)}${bc!=null&&bc!==h.cell?`; better was ${cname(bc)}`:''}.`;
+ $('key').innerHTML=`<div class="key"><span class="mini" aria-hidden="true">${mini}</span><span></span></div>`;$('key').querySelector('.key span:last-child').textContent=cap}
 async function coach(res,how){const tags=[...R.tags];const order=['timeout','vanishedBlock','missedWin','fork','missedBlock','center','habit','outplayed','fastWin','win','draw'];
  tags.sort((a,b)=>order.indexOf(a)-order.indexOf(b));const notes=tags.map(t=>PB[t]).filter(Boolean).slice(0,3);if(!notes.length)notes.push(PB.outplayed);
- $('tip').textContent=notes[0];if(coachOff)return;const round=G.round;
- try{const sample=await sampleP;if(!sample||G.round!==round)return;$('tipsrc').textContent='Coach is writing a tip…';
-  const prompt=`You are the coach inside Vanish, a tic-tac-toe variant: each side keeps only three marks, and placing a fourth removes that side's oldest mark. Get three in a row to win. 15 seconds per move.
-The player just ${res==='win'?'won':res==='draw'?'drew':'lost'} a round against the "${LV[G.lv].n}" AI${how==='timeout'?' by running out of time':''}, after ${R.myMoves} moves of their own.
-Round events: ${tags.join(', ')||'none'}.
-Playbook notes that match:
-- ${notes.join('\n- ')}
-Write ONE coaching tip for the next round, based on these notes. At most 30 words, second person, plain text, no greeting, no quotes, no markdown.`;
-  const out=await sample(prompt,{model:'claude-haiku-5-5',modelTier:'quick',cache:false});
-  const t=(out&&out.text||'').trim();if(G.round!==round||!$('tip'))return;
-  if(t){$('tip').textContent=t;$('tipsrc').textContent='Coach · written by Claude'}else $('tipsrc').textContent='From the playbook'}
- catch(e){if(e&&e.code==='not_granted')coachOff=true;const s=$('tipsrc');if(s)s.textContent='From the playbook'}}
+ $('tip').textContent=notes[0];const round=G.round;
+ const sample=coachOff?null:await sampleP;if(G.round!==round||!$('tip'))return;
+ if(!sample){$('tipsrc').textContent='From the playbook · the coach agent runs on the Claude version';return}
+ $('tipsrc').textContent='Coach agent is replaying the round…';$('trace').hidden=false;
+ const step=t=>{const ol=$('steps');if(!ol||G.round!==round)return;const li=document.createElement('li');li.textContent=t;ol.appendChild(li)};
+ coachCtl=new AbortController();const ctl=coachCtl;
+ const prompt=`You are the Coach agent inside Vanish, a tic-tac-toe variant against an AI called the Oracle. Rules: each side keeps only three marks; placing a fourth removes that side's oldest mark. Three in a row wins. 15 seconds per move; a timeout loses the round.
+The player (X) just finished a round. Your goal: find the single most important moment of this round for the player, and give one tip that would have changed it.
+Work like an analyst: call round_summary and list_moves first, then use get_board and evaluate_position on the player's key moves to check what a better move was. Only state facts you checked with the tools. Use get_playbook if helpful. Keep it under about 8 tool calls.
+When done, reply with ONLY this JSON and nothing else:
+{"move": <number of the key move>, "better_cell": <1-9 or null>, "tip": "<one tip, at most 30 words, second person, plain text>"}`;
+ try{const out=await sample(prompt,{model:'claude-haiku-5-5',modelTier:'quick',cache:false,signal:ctl.signal,tools:makeTools(res,how,tags,step)});
+  if(G.round!==round||!$('tip'))return;const t=(out&&out.text||'').trim();let j=null;
+  try{const m=t.match(/\{[\s\S]*\}/);j=m?JSON.parse(m[0]):null}catch(e){}
+  const tip=j&&typeof j.tip==='string'?j.tip.trim():t;
+  if(tip){$('tip').textContent=tip.slice(0,300);$('tipsrc').textContent='Coach agent · Claude Haiku 5.5'}else $('tipsrc').textContent='From the playbook';
+  const mv=j&&Number.isInteger(j.move)&&j.move>=1&&j.move<=R.hist.length?j.move:null;
+  const bc=j&&Number.isInteger(j.better_cell)&&j.better_cell>=1&&j.better_cell<=9?j.better_cell-1:null;
+  if(mv)showKey(mv,bc);step('Wrote the tip')}
+ catch(e){if(ctl.signal.aborted)return;if(e&&e.code==='not_granted')coachOff=true;const s=$('tipsrc');if(s)s.textContent='From the playbook';step('Stopped: '+(e&&e.code==='rate_limited'?'too many requests, try again later':'Claude was not available'))}
+ finally{if(coachCtl===ctl)coachCtl=null}}
 
 /* ---- events ---- */
 $('board').addEventListener('click',e=>{const t=e.target.closest('.cell');if(!t||!R||R.over||R.turn!==0||busy)return;const i=+t.dataset.i;if(cells(R.q)[i]>=0)return;playerMove(i)});
